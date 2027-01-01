@@ -201,7 +201,7 @@
 
     /* ---------- пульс и плавное появление сердца ---------- */
     let pulse = 0, avgEnergy = 0, lastBeat = 0;
-    let reveal = 0;          // 0 → 1, плавное появление сердца
+    let reveal = 0;
     let revealTarget = 0;
 
     function animate(t) {
@@ -241,14 +241,12 @@
     function morphButtonIntoHeart() {
       const from = openBtn.getBoundingClientRect();
 
-      // центр и размер сердца (пока оно уменьшено до 40%)
       const hr = heartWrap.getBoundingClientRect();
       const cx = hr.left + hr.width / 2;
       const cy = hr.top + hr.height / 2;
       const w = hr.width / 0.4;
       const h = w * 0.9;
 
-      // переносим кнопку в body, чтобы она не гасла вместе с экраном
       document.body.appendChild(openBtn);
       openBtn.style.animation = "none";
       openBtn.style.position = "fixed";
@@ -299,14 +297,14 @@
       setupAnalyser();
       if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
 
-      stage.classList.add("show");         // сцена становится видимой
-      morphButtonIntoHeart();              // кнопка перетекает в сердце
-      gate.classList.add("hidden");        // стартовый экран уходит
+      stage.classList.add("show");
+      morphButtonIntoHeart();
+      gate.classList.add("hidden");
 
-      setTimeout(() => { revealTarget = 1; }, 900);       // сердце проявляется
-      setTimeout(() => msg.classList.add("play"), 1500);   // буквы по одной
+      setTimeout(() => { revealTarget = 1; }, 900);
+      setTimeout(() => msg.classList.add("play"), 1500);
       setTimeout(() => toggleBtn.classList.add("show"),
-        1500 + MESSAGE.length * LETTER_DELAY + 700);       // кнопка паузы
+        1500 + MESSAGE.length * LETTER_DELAY + 700);
 
       audio.play().catch(() => {});
     }
