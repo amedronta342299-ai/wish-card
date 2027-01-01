@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Варюша</title>
+  <style>
+    :root { --bg: #050204; --red: #ff1e42; --pink: #ff6b8b; --text: #f7eef0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(ellipse at 50% 30%, #2a0610 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: -apple-system, system-ui, sans-serif;
+    }
+
+    /* летящие сердечки на фоне */
+    #hearts { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+    .floater {
+      position: absolute; bottom: -80px; opacity: 0;
+      line-height: 1; will-change: transform, opacity;
+      animation: rise linear forwards;
+    }
+    @keyframes rise {
+      0%   { transform: translate(0, 0) rotate(var(--r0)) scale(.6); opacity: 0; }
+      10%  { opacity: var(--o); }
+      50%  { transform: translate(calc(var(--dx) * .6), -50vh) rotate(calc(var(--r0) * -1)) scale(1); }
+      90%  { opacity: calc(var(--o) * .7); }
+      100% { transform: translate(var(--dx), -115vh) rotate(var(--r1)) scale(.9); opacity: 0; }
+    }
+
+    /* стартовый экран */
+    .gate {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+      transition: opacity .8s ease, visibility .8s;
+    }
+    .gate.hidden { opacity: 0; visibility: hidden; }
+    .gate-small { opacity: .7; letter-spacing: .2em; font-size: 12px; text-transform: uppercase; }
+    .gate-btn {
+      border: 0; border-radius: 999px; padding: 16px 40px;
+      font-size: 18px; font-weight: 700; color: #fff; cursor: pointer;
+      white-space: nowrap; overflow: hidden;
+      background: linear-gradient(135deg, var(--red), #ff4d6d);
+      animation: glow 2s infinite ease-in-out;
+    }
+    @keyframes glow {
+      0%, 100% { box-shadow: 0 10px 30px rgba(255,30,66,.35); }
+      50%      { box-shadow: 0 10px 40px rgba(255,30,66,.7); }
+    }
+
+    /* основная сцена */
+    .stage {
+      position: relative; z-index: 1; width: 100%; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+      padding: 0 20px;
+      opacity: 0; transition: opacity 1.2s ease;
+    }
+    .stage.show { opacity: 1; }
+
+    .heart-wrap {
+      width: min(60vw, 280px); will-change: transform, filter, opacity;
+      opacity: 0;
+    }
+    .heart-svg { width: 100%; height: auto; display: block; }
+
+    .msg {
+      font-size: clamp(22px, 6vw, 34px); font-weight: 700; text-align: center;
+      line-height: 1.35; max-width: 620px;
+      background: linear-gradient(90deg, #fff, var(--pink), #fff);
+      background-size: 200% auto;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      min-height: 2.7em;
+    }
+    .msg.play { animation: shine 4s linear infinite; }
+    @keyframes shine { to { background-position: 200% center; } }
+
+    /* каждая буква появляется плавно */
+    .ch {
+      display: inline-block; opacity: 0;
+      transform: translateY(10px); filter: blur(4px);
+    }
+    .msg.play .ch {
+      animation: letterIn .7s ease forwards;
+      animation-delay: var(--d);
+    }
+    @keyframes letterIn {
+      to { opacity: 1; transform: translateY(0); filter: blur(0); }
+    }
+
+    .audio-btn {
+      border: 1px solid rgba(255,255,255,.25); border-radius: 999px;
+      padding: 10px 22px; background: rgba(255,255,255,.08); color: #fff;
+      font-size: 14px; cursor: pointer; backdrop-filter: blur(6px);
+      opacity: 0; transition: opacity 1s ease;
+    }
+    .audio-btn.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="hearts"></div>
+
+  <div class="gate" id="gate">
+    <div class="gate-small">wish.ts • для тебя</div>
+    <button class="gate-btn" id="openBtn" type="button">Открыть</button>
+  </div>
+
+  <main class="stage" id="stage">
+    <div class="heart-wrap" id="heartWrap">
+      <svg class="heart-svg" viewBox="0 0 100 90" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="hg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ff8fa3"/>
+            <stop offset=".5" stop-color="#ff1e42"/>
+            <stop offset="1" stop-color="#a00a2c"/>
+          </linearGradient>
+        </defs>
+        <path d="M50 88 C20 65 5 45 5 28 C5 12 17 3 30 3 C40 3 47 9 50 18 C53 9 60 3 70 3 C83 3 95 12 95 28 C95 45 80 65 50 88 Z" fill="url(#hg)"/>
+        <ellipse cx="28" cy="22" rx="9" ry="5" fill="#fff" opacity=".35" transform="rotate(-25 28 22)"/>
+      </svg>
+    </div>
+    <div class="msg" id="msg"></div>
+    <button class="audio-btn" id="toggleAudio" type="button">❚❚ Пауза</button>
+  </main>
+
+  <audio id="audio" loop preload="auto">
+    <source src="chorus.mp3" type="audio/mpeg">
+    <source src="525415.mp4" type="video/mp4">
+  </audio>
+
+  <script>
+    const gate = document.getElementById("gate");
+    const stage = document.getElementById("stage");
+    const audio = document.getElementById("audio");
+    const openBtn = document.getElementById("openBtn");
+    const toggleBtn = document.getElementById("toggleAudio");
+    const hearts = document.getElementById("hearts");
+    const heartWrap = document.getElementById("heartWrap");
+    const msg = document.getElementById("msg");
+
+    const MESSAGE = "Варюша, моя милая девочка, я люблю тебя больше всех на свете";
+
+    /* ---------- буквы: каждая отдельным элементом ---------- */
+    const LETTER_DELAY = 70; // мс между буквами
+    Array.from(MESSAGE).forEach((ch, i) => {
+      const s = document.createElement("span");
+      s.className = "ch";
+      s.textContent = ch === " " ? "\u00A0" : ch;
+      s.style.setProperty("--d", (i * LETTER_DELAY) + "ms");
+      msg.appendChild(s);
+    });
+
+    /* ---------- фоновые сердечки ---------- */
+    const palette = ["#ff1e42", "#ff4d6d", "#ff8fa3", "#ffc2d1", "#c9184a", "#ff6b8b"];
+    const rnd = (a, b) => a + Math.random() * (b - a);
+
+    function spawnHeart() {
+      const h = document.createElement("span");
+      h.className = "floater";
+      h.textContent = "♥";
+      const dur = rnd(4, 11);
+      h.style.left = rnd(-5, 100) + "%";
+      h.style.fontSize = rnd(12, 56) + "px";
+      h.style.color = palette[Math.floor(Math.random() * palette.length)];
+      h.style.filter = `blur(${Math.random() < 0.3 ? rnd(0.5, 2) : 0}px)`;
+      h.style.animationDuration = dur + "s";
+      h.style.setProperty("--dx", rnd(-150, 150) + "px");
+      h.style.setProperty("--r0", rnd(-45, 45) + "deg");
+      h.style.setProperty("--r1", rnd(-200, 200) + "deg");
+      h.style.setProperty("--o", rnd(0.3, 0.85).toFixed(2));
+      hearts.appendChild(h);
+      setTimeout(() => h.remove(), dur * 1000 + 200);
+    }
+    function scheduleHeart() {
+      spawnHeart();
+      setTimeout(scheduleHeart, rnd(90, 380));
+    }
+    for (let i = 0; i < 12; i++) setTimeout(spawnHeart, i * 120);
+    scheduleHeart();
+
+    /* ---------- анализ звука ---------- */
+    let audioCtx = null, analyser = null, freqData = null;
+
+    function setupAnalyser() {
+      if (audioCtx) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        const source = audioCtx.createMediaElementSource(audio);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.3;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        source.connect(analyser);
+        analyser.connect(audioCtx.destination);
+      } catch (e) {
+        analyser = null;
+      }
+    }
+
+    /* ---------- пульс и плавное появление сердца ---------- */
+    let pulse = 0, avgEnergy = 0, lastBeat = 0;
+    let reveal = 0;          // 0 → 1, плавное появление сердца
+    let revealTarget = 0;
+
+    function animate(t) {
+      if (!audio.paused) {
+        let energy;
+        if (analyser) {
+          analyser.getByteFrequencyData(freqData);
+          let sum = 0;
+          for (let i = 1; i <= 8; i++) sum += freqData[i];
+          energy = sum / 8;
+        } else {
+          energy = (t % 500) < 60 ? 200 : 0;
+        }
+        avgEnergy = avgEnergy * 0.92 + energy * 0.08;
+        if (energy > 90 && energy > avgEnergy * 1.25 && t - lastBeat > 220) {
+          pulse = 1;
+          lastBeat = t;
+        }
+      }
+      pulse *= 0.88;
+
+      reveal += (revealTarget - reveal) * 0.05;
+
+      const idle = audio.paused ? 0.02 * Math.sin(t / 700) : 0;
+      const scale = (0.4 + 0.6 * reveal) * (1 + pulse * 0.28 + idle);
+      const glow = 20 + pulse * 40;
+      const alpha = 0.5 + pulse * 0.45;
+
+      heartWrap.style.opacity = reveal.toFixed(3);
+      heartWrap.style.transform = `scale(${scale.toFixed(3)})`;
+      heartWrap.style.filter = `drop-shadow(0 0 ${glow.toFixed(1)}px rgba(255,30,66,${alpha.toFixed(2)}))`;
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+
+    /* ---------- кнопка перетекает в сердце ---------- */
+    function morphButtonIntoHeart() {
+      const from = openBtn.getBoundingClientRect();
+
+      // центр и размер сердца (пока оно уменьшено до 40%)
+      const hr = heartWrap.getBoundingClientRect();
+      const cx = hr.left + hr.width / 2;
+      const cy = hr.top + hr.height / 2;
+      const w = hr.width / 0.4;
+      const h = w * 0.9;
+
+      // переносим кнопку в body, чтобы она не гасла вместе с экраном
+      document.body.appendChild(openBtn);
+      openBtn.style.animation = "none";
+      openBtn.style.position = "fixed";
+      openBtn.style.margin = "0";
+      openBtn.style.zIndex = "20";
+      openBtn.style.left = from.left + "px";
+      openBtn.style.top = from.top + "px";
+      openBtn.style.width = from.width + "px";
+      openBtn.style.height = from.height + "px";
+
+      const anim = openBtn.animate([
+        {
+          left: from.left + "px", top: from.top + "px",
+          width: from.width + "px", height: from.height + "px",
+          borderRadius: "999px", opacity: 1,
+          color: "#fff", boxShadow: "0 10px 30px rgba(255,30,66,.35)"
+        },
+        {
+          offset: 0.35,
+          borderRadius: "40% 40% 50% 50%",
+          color: "rgba(255,255,255,0)"
+        },
+        {
+          offset: 0.8,
+          opacity: 1,
+          left: (cx - w / 2) + "px", top: (cy - h / 2) + "px",
+          width: w + "px", height: h + "px",
+          borderRadius: "50%",
+          boxShadow: "0 0 60px rgba(255,30,66,.8)"
+        },
+        {
+          left: (cx - w / 2) + "px", top: (cy - h / 2) + "px",
+          width: w + "px", height: h + "px",
+          borderRadius: "50%", opacity: 0,
+          boxShadow: "0 0 60px rgba(255,30,66,.8)"
+        }
+      ], {
+        duration: 1400,
+        easing: "cubic-bezier(.65,0,.35,1)",
+        fill: "forwards"
+      });
+
+      anim.onfinish = () => openBtn.remove();
+    }
+
+    /* ---------- последовательность открытия ---------- */
+    function openCard() {
+      setupAnalyser();
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+
+      stage.classList.add("show");         // сцена становится видимой
+      morphButtonIntoHeart();              // кнопка перетекает в сердце
+      gate.classList.add("hidden");        // стартовый экран уходит
+
+      setTimeout(() => { revealTarget = 1; }, 900);       // сердце проявляется
+      setTimeout(() => msg.classList.add("play"), 1500);   // буквы по одной
+      setTimeout(() => toggleBtn.classList.add("show"),
+        1500 + MESSAGE.length * LETTER_DELAY + 700);       // кнопка паузы
+
+      audio.play().catch(() => {});
+    }
+
+    function toggleSound() {
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      if (audio.paused) audio.play().catch(() => {});
+      else audio.pause();
+    }
+
+    audio.addEventListener("play", () => { toggleBtn.textContent = "❚❚ Пауза"; });
+    audio.addEventListener("pause", () => { toggleBtn.textContent = "▶ Играть"; });
+
+    openBtn.addEventListener("click", openCard);
+    toggleBtn.addEventListener("click", toggleSound);
+  </script>
+</body>
+</html>
